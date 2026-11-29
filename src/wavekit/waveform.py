@@ -878,8 +878,9 @@ class Waveform:
     ) -> Waveform:
         """Apply a scalar function element-wise and return a new Waveform.
 
-        Internally wraps *func* with ``np.vectorize``.  For large waveforms
-        prefer ``vectorized_map()`` with a native numpy operation.
+        *func* receives each value as a Python scalar; the result dtype is
+        inferred from all results.  For large waveforms prefer
+        ``vectorized_map()`` with a native numpy operation.
 
         Parameters
         ----------
@@ -895,8 +896,9 @@ class Waveform:
 
             upper_nibble = wave.map(lambda v: (v >> 4) & 0xF, width=4, signed=False)
         """
-        vectorized_func = np.vectorize(func)
-        return self.vectorized_map(vectorized_func, width, signed)
+        return self.vectorized_map(
+            lambda value: np.array([func(v) for v in value.tolist()]), width, signed
+        )
 
     def _transition_mask(
         self,

@@ -834,3 +834,10 @@ def test_reflected_shift_and_power():
     assert (100 >> wave).value.tolist() == [100, 50, 12]
     assert (8 << wave).value.tolist() == [8, 16, 64]
     assert (2**wave).value.tolist() == [1, 2, 8]
+
+
+def test_map_result_dtype_follows_all_results():
+    wave = build_waveform([1, 2, 3], width=8)
+    assert wave.map(lambda v: 1 if v == 1 else 0.5).value.tolist() == [1.0, 0.5, 0.5]
+    wide = wave.map(lambda v: 1 if v == 1 else 1 << 70, width=72)
+    assert wide.value.tolist() == [1, 1 << 70, 1 << 70]

@@ -31,6 +31,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - `8 >> x`, `8 << x`, and `2 ** x` with the scalar on the left compute in the
   right direction (they computed `x >> 8` and `x << 8`, or raised `TypeError`),
   and `x >> y` no longer requires both waveforms to have the same width.
+- `map()` infers the result dtype from all results instead of the first one
+  (`[1, 0.5]` became `[1, 0]`, and a later result wider than 64 bits raised
+  `OverflowError`).
 
 ## v0.8.3 - 2026-10-29
 
