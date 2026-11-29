@@ -74,14 +74,25 @@ class Waveform:
         self.signed: bool = signed
         self.signal: Signal | None = signal
 
-        if self.width is None:
+        if width is None:
             self.value = value
-        elif self.width > 64:
-            self.value = value.astype(np.object_)
-        elif self.signed:
-            self.value = value.astype(np.int64)
+        elif width > 64:
+            mask, sign = (1 << width) - 1, 1 << (width - 1)
+            items = [int(v) & mask for v in value.tolist()]
+            self.value = np.array(
+                [v - (sign << 1) if signed and v & sign else v for v in items], dtype=np.object_
+            )
         else:
-            self.value = value.astype(np.uint64)
+            if value.dtype == np.object_:
+                bits = np.array([int(v) & 0xFFFF_FFFF_FFFF_FFFF for v in value.tolist()], np.uint64)
+            else:
+                bits = value.astype(np.uint64)
+            if width < 64:
+                bits &= np.uint64((1 << width) - 1)
+            if signed:
+                msb = np.uint64(1 << (width - 1))
+                bits = (bits ^ msb) - msb
+            self.value = bits.view(np.int64) if signed else bits
 
     @property
     def clock(self) -> npt.NDArray[np.number]:
@@ -275,15 +286,6 @@ class Waveform:
         """
         return self.vectorized_map(lambda x: np.copy(x), width=self.width, signed=self.signed)
 
-    @staticmethod
-    def _signed(value: np.ndarray, width: int):
-        offset = 1 << width
-        return np.where(
-            value < (offset // 2),
-            value.astype(np.uint64),
-            value.astype(np.uint64) - offset,
-        )
-
     @expression_function
     def as_signed(self) -> Waveform:
         """Reinterpret the unsigned bit pattern as a two's-complement signed integer.
@@ -295,12 +297,7 @@ class Waveform:
             return self.copy()
         if self.width is None:
             raise ValueError('width is None')
-        width = self.width
-        return self.vectorized_map(lambda x: self._signed(x, width), width=self.width, signed=True)
-
-    @staticmethod
-    def _unsigned(value: np.ndarray, width: int):
-        return value & ((1 << width) - 1)
+        return self.vectorized_map(lambda x: x, width=self.width, signed=True)
 
     @expression_function
     def as_unsigned(self) -> Waveform:
@@ -313,10 +310,7 @@ class Waveform:
             return self.copy()
         if self.width is None:
             raise ValueError('width is None')
-        width = self.width
-        return self.vectorized_map(
-            lambda x: self._unsigned(x, width), width=self.width, signed=False
-        )
+        return self.vectorized_map(lambda x: x, width=self.width, signed=False)
 
     def _check_sign(self, other: WaveformOrScalar):
         if isinstance(other, Waveform) and self.signed != other.signed:
@@ -527,8 +521,12 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rpow__(self, other: WaveformOrScalar) -> Waveform:
-        return cast(Any, other).__pow__(self)
+    def __rpow__(self, other: int) -> Waveform:
+        return self._broadcast(other) ** self
+
+    def _broadcast(self, scalar: int) -> Waveform:
+        width = max(scalar.bit_length() + self.signed, 1)
+        return Waveform(np.full(len(self.value), scalar), self.cycle, self.time, width, self.signed)
 
     def _check_logical_op_type(self, other):
         if self.value.dtype not in (np.int64, np.uint64, np.object_):
@@ -591,8 +589,8 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rlshift__(self, other: WaveformOrScalar) -> Waveform:
-        return self.__lshift__(other)
+    def __rlshift__(self, other: int) -> Waveform:
+        return self._broadcast(other) << self
 
     def __rshift__(self, other: WaveformOrScalar) -> Waveform:
         self._check_sign(other)
@@ -601,7 +599,7 @@ class Waveform:
             raise TypeError('Can only perform logical operations on 64-bit integers')
 
         if isinstance(other, Waveform):
-            new_width = self._infer_logical_op_width(other)
+            new_width = self.width
         else:
             new_width = self._infer_logical_op_width(
                 other,
@@ -618,29 +616,8 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rrshift__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
-        self._check_sign(other)
-        self._check_logical_op_type(other)
-        if isinstance(other, float):
-            raise TypeError('Can only perform logical operations on 64-bit integers')
-
-        if isinstance(other, Waveform):
-            new_width = self._infer_logical_op_width(other)
-        else:
-            new_width = self._infer_logical_op_width(
-                other,
-                inferred_width=max((self.width or 0) - other, 0),
-            )
-
-        new_value = self.value >> self._get_value(other)
-
-        return Waveform(
-            value=new_value,
-            cycle=self.cycle,
-            time=self.time,
-            width=new_width,
-            signed=self.signed,
-        )
+    def __rrshift__(self, other: int) -> Waveform:
+        return self._broadcast(other) >> self
 
     def __and__(self, other: WaveformOrScalar) -> Waveform:
         self._check_sign(other)
@@ -649,7 +626,7 @@ class Waveform:
         return self.vectorized_map(
             lambda x: x & other_value,
             width=new_width,
-            signed=False,
+            signed=self.signed,
         )
 
     def __rand__(self, other: WaveformOrScalar) -> Waveform:
@@ -659,7 +636,7 @@ class Waveform:
         self._check_sign(other)
         new_width = self._infer_logical_op_width(other)
         other_value = self._get_value(other)
-        return self.vectorized_map(lambda x: x | other_value, width=new_width, signed=False)
+        return self.vectorized_map(lambda x: x | other_value, width=new_width, signed=self.signed)
 
     def __ror__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
         return self.__or__(other, width)
@@ -671,25 +648,16 @@ class Waveform:
         return self.vectorized_map(
             lambda x: x ^ other_value,
             width=new_width,
-            signed=False,
+            signed=self.signed,
         )
 
     def __rxor__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
         return self.__xor__(other, width)
 
-    @staticmethod
-    def _invert(a, width: int):
-        return (~a) & np.uint64((1 << width) - 1)
-
     def __invert__(self, width: int = None) -> Waveform:
         if self.width is None:
             raise ValueError('width is None')
-        width_value = self.width
-        return self.vectorized_map(
-            lambda x: self._invert(x, width_value),
-            width=width_value,
-            signed=False,
-        )
+        return self.vectorized_map(np.invert, width=self.width, signed=self.signed)
 
     def _compare(self, other: object, comparator: Callable[[Any, Any], Any]) -> Any:
         if not isinstance(other, (Waveform, int, float)):
@@ -739,17 +707,6 @@ class Waveform:
             signed=False,
         )
 
-    @staticmethod
-    def _fast_bitsel(value, start: int, width: int):
-        return (value >> np.uint64(start)) & ((np.uint64(1) << np.uint64(width)) - np.uint64(1))
-
-    @staticmethod
-    def _bitsel(value, start: int, width: int):
-        if value.dtype == np.object_:
-            return (value >> start) & ((1 << width) - 1)
-        else:
-            return Waveform._fast_bitsel(value, start, width)
-
     def __getitem__(self, index):
         """Extract a bit field using **little-endian** slice notation.
 
@@ -788,7 +745,13 @@ class Waveform:
         else:
             raise Exception('unsupported index type')
 
-        new_value = self._bitsel(self.value, start, width)
+        if self.value.dtype == np.object_:
+            new_value = (self.value >> start) & ((1 << width) - 1)
+        else:
+            value = self.value.view(np.uint64) if self.value.dtype == np.int64 else self.value
+            new_value = value >> np.uint64(start)
+            if width < 64:
+                new_value &= np.uint64((1 << width) - 1)
         return Waveform(
             value=new_value,
             cycle=self.cycle,
@@ -915,8 +878,9 @@ class Waveform:
     ) -> Waveform:
         """Apply a scalar function element-wise and return a new Waveform.
 
-        Internally wraps *func* with ``np.vectorize``.  For large waveforms
-        prefer ``vectorized_map()`` with a native numpy operation.
+        *func* receives each value as a Python scalar; the result dtype is
+        inferred from all results.  For large waveforms prefer
+        ``vectorized_map()`` with a native numpy operation.
 
         Parameters
         ----------
@@ -932,8 +896,9 @@ class Waveform:
 
             upper_nibble = wave.map(lambda v: (v >> 4) & 0xF, width=4, signed=False)
         """
-        vectorized_func = np.vectorize(func)
-        return self.vectorized_map(vectorized_func, width, signed)
+        return self.vectorized_map(
+            lambda value: np.array([func(v) for v in value.tolist()]), width, signed
+        )
 
     def _transition_mask(
         self,
@@ -1060,24 +1025,25 @@ class Waveform:
         """
         if self.width is None:
             raise ValueError('width is None')
-        if self.value.dtype == np.object_:
+        value = self.as_unsigned().value
+        if value.dtype == np.object_:
             # np.bitwise_count on object arrays calls int.bit_count(), which
             # does not exist on Python 3.9; chunk to uint64 lanes instead.
             chunks = []
             for idx in range(0, self.width, 64):
                 lane = np.array(
-                    [(int(v) >> idx) & 0xFFFF_FFFF_FFFF_FFFF for v in self.value],
+                    [(int(v) >> idx) & 0xFFFF_FFFF_FFFF_FFFF for v in value],
                     dtype=np.uint64,
                 )
                 chunks.append(np.bitwise_count(lane))
             counts = (
                 np.sum(chunks, axis=0, dtype=np.uint64)
                 if chunks
-                else np.zeros(len(self.value), dtype=np.uint64)
+                else np.zeros(len(value), dtype=np.uint64)
             )
-            return self.vectorized_map(lambda value: counts, width=64, signed=False)
+            return self.vectorized_map(lambda _: counts, width=64, signed=False)
         return self.vectorized_map(
-            lambda value: np.bitwise_count(value).astype(np.uint64),
+            lambda _: np.bitwise_count(value).astype(np.uint64),
             width=64,
             signed=False,
         )

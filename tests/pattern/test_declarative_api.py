@@ -451,7 +451,7 @@ class TestEveryCycleFork:
     def test_capture_delay_capture(self):
         """Pattern without wait → fork every cycle, delay creates pairing."""
         a = _wf([10, 20, 30, 40, 50], width=8)
-        b = _wf([100, 200, 300, 400, 500], width=8)
+        b = _wf([100, 200, 300, 400, 500], width=16)
         result = match(Pattern().capture('a', a).delay(2).capture('b', b))
         assert len(result) == 5
         ok = result.filter_ok()

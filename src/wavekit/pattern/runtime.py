@@ -437,13 +437,13 @@ class PatternRuntime:
         start_index_arr = np.array([i.start_index for i in completed], dtype=np.int64)
         end_index_arr = np.array([i.end_index for i in completed], dtype=np.int64)
         start_cycle_arr = np.array(
-            [int(axis.cycle[i.start_index]) for i in completed], dtype=np.int64
+            [int(axis.cycle[i.start_index]) for i in completed], dtype=np.uint64
         )
-        end_cycle_arr = np.array([int(axis.cycle[i.end_index]) for i in completed], dtype=np.int64)
+        end_cycle_arr = np.array([int(axis.cycle[i.end_index]) for i in completed], dtype=np.uint64)
         start_time_arr = np.array(
-            [int(axis.time[i.start_index]) for i in completed], dtype=np.int64
+            [int(axis.time[i.start_index]) for i in completed], dtype=np.uint64
         )
-        end_time_arr = np.array([int(axis.time[i.end_index]) for i in completed], dtype=np.int64)
+        end_time_arr = np.array([int(axis.time[i.end_index]) for i in completed], dtype=np.uint64)
         duration_arr = end_index_arr - start_index_arr + 1
         status_arr = np.array([i.status for i in completed], dtype=object)
 

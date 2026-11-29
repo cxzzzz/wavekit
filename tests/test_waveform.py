@@ -791,3 +791,53 @@ def test_relational_comparison_signedness_mismatch():
         _ = signed > unsigned
     with pytest.raises(ValueError, match='signedness mismatch'):
         _ = signed >= unsigned
+
+
+# ==========================================
+# Integer Results
+# ==========================================
+
+
+def test_integer_values_wrap_to_width():
+    assert (build_waveform([1, 2, 3], width=4) - 3).value.tolist() == [14, 15, 0]
+    assert build_waveform([255, -1], width=4, signed=True).value.tolist() == [-1, -1]
+    wide = build_waveform(np.array([2**70 + 5, -1], dtype=object), width=70)
+    assert wide.value.tolist() == [5, 2**70 - 1]
+
+
+def test_as_signed_and_as_unsigned_at_64_bits():
+    wave = build_waveform(np.array([2**63, 1], dtype=np.uint64), width=64)
+    assert wave.as_signed().value.tolist() == [-(2**63), 1]
+    assert wave.as_signed().as_unsigned().value.tolist() == [2**63, 1]
+
+
+def test_signed_bitwise_ops():
+    wave = build_waveform([-1, 2, -3], width=4, signed=True)
+    assert ((wave | 1).signed, (wave | 1).value.tolist()) == (True, [-1, 3, -3])
+    assert (wave & 0b0110).value.tolist() == [6, 2, 4]
+    assert (wave ^ wave).value.tolist() == [0, 0, 0]
+    assert ((~wave).signed, (~wave).value.tolist()) == (True, [0, -3, 2])
+
+
+def test_signed_bit_selection_and_bit_count():
+    wave = build_waveform([-1, 2, -3], width=4, signed=True)
+    assert wave[1:0].value.tolist() == [3, 2, 1]
+    assert wave[3].value.tolist() == [1, 0, 1]
+    assert wave.bit_count().value.tolist() == [4, 1, 3]
+    wide = build_waveform(np.array([-1], dtype=object), width=70, signed=True)
+    assert wide.bit_count().value.tolist() == [70]
+
+
+def test_reflected_shift_and_power():
+    wave = build_waveform([0, 1, 3], width=4)
+    assert (8 >> wave).value.tolist() == [8, 4, 1]
+    assert (100 >> wave).value.tolist() == [100, 50, 12]
+    assert (8 << wave).value.tolist() == [8, 16, 64]
+    assert (2**wave).value.tolist() == [1, 2, 8]
+
+
+def test_map_result_dtype_follows_all_results():
+    wave = build_waveform([1, 2, 3], width=8)
+    assert wave.map(lambda v: 1 if v == 1 else 0.5).value.tolist() == [1.0, 0.5, 0.5]
+    wide = wave.map(lambda v: 1 if v == 1 else 1 << 70, width=72)
+    assert wide.value.tolist() == [1, 1 << 70, 1 << 70]
