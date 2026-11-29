@@ -118,8 +118,8 @@ class TestConsumeWithChannel:
         req_data = _wf([10, 20, 30, 40, 0, 0, 0, 0], width=8)
         rd_rsp = _bool_wf([0, 0, 0, 1, 0, 1, 0, 0])
         wr_rsp = _bool_wf([0, 0, 0, 0, 1, 0, 1, 0])
-        rd_rsp_data = _wf([0, 0, 0, 111, 0, 333, 0, 0], width=8)
-        wr_rsp_data = _wf([0, 0, 0, 0, 222, 0, 444, 0], width=8)
+        rd_rsp_data = _wf([0, 0, 0, 111, 0, 333, 0, 0], width=16)
+        wr_rsp_data = _wf([0, 0, 0, 0, 222, 0, 444, 0], width=16)
         rd_chan = Channel()
         wr_chan = Channel()
         result = match(
@@ -160,7 +160,7 @@ class TestConsumeWithChannel:
         req_data = _wf([10, 20, 30, 40, 0, 0, 0, 0, 0, 0, 0, 0], width=8)
         rsp = _bool_wf([0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0])
         rsp_id = _wf([0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0], width=4)
-        rsp_data = _wf([0, 0, 0, 0, 0, 111, 0, 222, 0, 333, 444, 0], width=8)
+        rsp_data = _wf([0, 0, 0, 0, 0, 111, 0, 222, 0, 333, 444, 0], width=16)
 
         def match_rsp_with_id(idx, cap):
             """Condition: rsp is True AND rsp_id matches the captured req_id."""

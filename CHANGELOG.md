@@ -21,6 +21,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Opening a missing file now raises `FileNotFoundError`. `VcdReader` and
   `FstReader` used to abort with an uncatchable backend panic, and `FsdbReader`
   reported it as a runtime setup failure.
+- Integer waveforms with a width wrap their values into it, like a register:
+  4-bit unsigned `1 - 3` is `14` instead of `18446744073709551614`.
+  `as_signed()` and `as_unsigned()` on 64-bit waveforms no longer raise
+  `OverflowError`.
 
 ## v0.8.3 - 2026-10-29
 

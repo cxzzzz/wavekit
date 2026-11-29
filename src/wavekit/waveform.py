@@ -74,14 +74,25 @@ class Waveform:
         self.signed: bool = signed
         self.signal: Signal | None = signal
 
-        if self.width is None:
+        if width is None:
             self.value = value
-        elif self.width > 64:
-            self.value = value.astype(np.object_)
-        elif self.signed:
-            self.value = value.astype(np.int64)
+        elif width > 64:
+            mask, sign = (1 << width) - 1, 1 << (width - 1)
+            items = [int(v) & mask for v in value.tolist()]
+            self.value = np.array(
+                [v - (sign << 1) if signed and v & sign else v for v in items], dtype=np.object_
+            )
         else:
-            self.value = value.astype(np.uint64)
+            if value.dtype == np.object_:
+                bits = np.array([int(v) & 0xFFFF_FFFF_FFFF_FFFF for v in value.tolist()], np.uint64)
+            else:
+                bits = value.astype(np.uint64)
+            if width < 64:
+                bits &= np.uint64((1 << width) - 1)
+            if signed:
+                msb = np.uint64(1 << (width - 1))
+                bits = (bits ^ msb) - msb
+            self.value = bits.view(np.int64) if signed else bits
 
     @property
     def clock(self) -> npt.NDArray[np.number]:
@@ -275,15 +286,6 @@ class Waveform:
         """
         return self.vectorized_map(lambda x: np.copy(x), width=self.width, signed=self.signed)
 
-    @staticmethod
-    def _signed(value: np.ndarray, width: int):
-        offset = 1 << width
-        return np.where(
-            value < (offset // 2),
-            value.astype(np.uint64),
-            value.astype(np.uint64) - offset,
-        )
-
     @expression_function
     def as_signed(self) -> Waveform:
         """Reinterpret the unsigned bit pattern as a two's-complement signed integer.
@@ -295,12 +297,7 @@ class Waveform:
             return self.copy()
         if self.width is None:
             raise ValueError('width is None')
-        width = self.width
-        return self.vectorized_map(lambda x: self._signed(x, width), width=self.width, signed=True)
-
-    @staticmethod
-    def _unsigned(value: np.ndarray, width: int):
-        return value & ((1 << width) - 1)
+        return self.vectorized_map(lambda x: x, width=self.width, signed=True)
 
     @expression_function
     def as_unsigned(self) -> Waveform:
@@ -313,10 +310,7 @@ class Waveform:
             return self.copy()
         if self.width is None:
             raise ValueError('width is None')
-        width = self.width
-        return self.vectorized_map(
-            lambda x: self._unsigned(x, width), width=self.width, signed=False
-        )
+        return self.vectorized_map(lambda x: x, width=self.width, signed=False)
 
     def _check_sign(self, other: WaveformOrScalar):
         if isinstance(other, Waveform) and self.signed != other.signed:
@@ -788,7 +782,13 @@ class Waveform:
         else:
             raise Exception('unsupported index type')
 
-        new_value = self._bitsel(self.value, start, width)
+        if self.value.dtype == np.object_:
+            new_value = (self.value >> start) & ((1 << width) - 1)
+        else:
+            value = self.value.view(np.uint64) if self.value.dtype == np.int64 else self.value
+            new_value = value >> np.uint64(start)
+            if width < 64:
+                new_value &= np.uint64((1 << width) - 1)
         return Waveform(
             value=new_value,
             cycle=self.cycle,

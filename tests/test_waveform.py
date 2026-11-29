@@ -791,3 +791,21 @@ def test_relational_comparison_signedness_mismatch():
         _ = signed > unsigned
     with pytest.raises(ValueError, match='signedness mismatch'):
         _ = signed >= unsigned
+
+
+# ==========================================
+# Integer Results
+# ==========================================
+
+
+def test_integer_values_wrap_to_width():
+    assert (build_waveform([1, 2, 3], width=4) - 3).value.tolist() == [14, 15, 0]
+    assert build_waveform([255, -1], width=4, signed=True).value.tolist() == [-1, -1]
+    wide = build_waveform(np.array([2**70 + 5, -1], dtype=object), width=70)
+    assert wide.value.tolist() == [5, 2**70 - 1]
+
+
+def test_as_signed_and_as_unsigned_at_64_bits():
+    wave = build_waveform(np.array([2**63, 1], dtype=np.uint64), width=64)
+    assert wave.as_signed().value.tolist() == [-(2**63), 1]
+    assert wave.as_signed().as_unsigned().value.tolist() == [2**63, 1]
