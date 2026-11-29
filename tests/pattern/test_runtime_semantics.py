@@ -30,6 +30,11 @@ class TestWaitRequire:
         assert len(result) == 1
         assert result.status.value[0] == MatchStatus.RequireViolated()
 
+    def test_start_and_end_axes_are_uint64(self):
+        result = match(Pattern().wait(_bool_wf([0, 1, 1])))
+        for point in (result.start, result.end):
+            assert point.cycle.dtype == point.time.dtype == np.uint64
+
 
 class TestRequire:
     def test_require_pass(self):
