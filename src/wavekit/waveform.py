@@ -521,8 +521,12 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rpow__(self, other: WaveformOrScalar) -> Waveform:
-        return cast(Any, other).__pow__(self)
+    def __rpow__(self, other: int) -> Waveform:
+        return self._broadcast(other) ** self
+
+    def _broadcast(self, scalar: int) -> Waveform:
+        width = max(scalar.bit_length() + self.signed, 1)
+        return Waveform(np.full(len(self.value), scalar), self.cycle, self.time, width, self.signed)
 
     def _check_logical_op_type(self, other):
         if self.value.dtype not in (np.int64, np.uint64, np.object_):
@@ -585,8 +589,8 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rlshift__(self, other: WaveformOrScalar) -> Waveform:
-        return self.__lshift__(other)
+    def __rlshift__(self, other: int) -> Waveform:
+        return self._broadcast(other) << self
 
     def __rshift__(self, other: WaveformOrScalar) -> Waveform:
         self._check_sign(other)
@@ -595,7 +599,7 @@ class Waveform:
             raise TypeError('Can only perform logical operations on 64-bit integers')
 
         if isinstance(other, Waveform):
-            new_width = self._infer_logical_op_width(other)
+            new_width = self.width
         else:
             new_width = self._infer_logical_op_width(
                 other,
@@ -612,29 +616,8 @@ class Waveform:
             signed=self.signed,
         )
 
-    def __rrshift__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
-        self._check_sign(other)
-        self._check_logical_op_type(other)
-        if isinstance(other, float):
-            raise TypeError('Can only perform logical operations on 64-bit integers')
-
-        if isinstance(other, Waveform):
-            new_width = self._infer_logical_op_width(other)
-        else:
-            new_width = self._infer_logical_op_width(
-                other,
-                inferred_width=max((self.width or 0) - other, 0),
-            )
-
-        new_value = self.value >> self._get_value(other)
-
-        return Waveform(
-            value=new_value,
-            cycle=self.cycle,
-            time=self.time,
-            width=new_width,
-            signed=self.signed,
-        )
+    def __rrshift__(self, other: int) -> Waveform:
+        return self._broadcast(other) >> self
 
     def __and__(self, other: WaveformOrScalar) -> Waveform:
         self._check_sign(other)

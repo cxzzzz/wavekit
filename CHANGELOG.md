@@ -28,6 +28,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Signed waveforms: `|`, `^`, `&`, and `~` return signed results, and `~`, bit
   selection, and `bit_count()` work (they returned unsigned values, raised
   `TypeError`, or counted the bits of the absolute value).
+- `8 >> x`, `8 << x`, and `2 ** x` with the scalar on the left compute in the
+  right direction (they computed `x >> 8` and `x << 8`, or raised `TypeError`),
+  and `x >> y` no longer requires both waveforms to have the same width.
 
 ## v0.8.3 - 2026-10-29
 

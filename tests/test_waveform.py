@@ -826,3 +826,11 @@ def test_signed_bit_selection_and_bit_count():
     assert wave.bit_count().value.tolist() == [4, 1, 3]
     wide = build_waveform(np.array([-1], dtype=object), width=70, signed=True)
     assert wide.bit_count().value.tolist() == [70]
+
+
+def test_reflected_shift_and_power():
+    wave = build_waveform([0, 1, 3], width=4)
+    assert (8 >> wave).value.tolist() == [8, 4, 1]
+    assert (100 >> wave).value.tolist() == [100, 50, 12]
+    assert (8 << wave).value.tolist() == [8, 16, 64]
+    assert (2**wave).value.tolist() == [1, 2, 8]
