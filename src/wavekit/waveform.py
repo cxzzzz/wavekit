@@ -643,7 +643,7 @@ class Waveform:
         return self.vectorized_map(
             lambda x: x & other_value,
             width=new_width,
-            signed=False,
+            signed=self.signed,
         )
 
     def __rand__(self, other: WaveformOrScalar) -> Waveform:
@@ -653,7 +653,7 @@ class Waveform:
         self._check_sign(other)
         new_width = self._infer_logical_op_width(other)
         other_value = self._get_value(other)
-        return self.vectorized_map(lambda x: x | other_value, width=new_width, signed=False)
+        return self.vectorized_map(lambda x: x | other_value, width=new_width, signed=self.signed)
 
     def __ror__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
         return self.__or__(other, width)
@@ -665,25 +665,16 @@ class Waveform:
         return self.vectorized_map(
             lambda x: x ^ other_value,
             width=new_width,
-            signed=False,
+            signed=self.signed,
         )
 
     def __rxor__(self, other: WaveformOrScalar, width: int = None) -> Waveform:
         return self.__xor__(other, width)
 
-    @staticmethod
-    def _invert(a, width: int):
-        return (~a) & np.uint64((1 << width) - 1)
-
     def __invert__(self, width: int = None) -> Waveform:
         if self.width is None:
             raise ValueError('width is None')
-        width_value = self.width
-        return self.vectorized_map(
-            lambda x: self._invert(x, width_value),
-            width=width_value,
-            signed=False,
-        )
+        return self.vectorized_map(np.invert, width=self.width, signed=self.signed)
 
     def _compare(self, other: object, comparator: Callable[[Any, Any], Any]) -> Any:
         if not isinstance(other, (Waveform, int, float)):
@@ -732,17 +723,6 @@ class Waveform:
             width=1,
             signed=False,
         )
-
-    @staticmethod
-    def _fast_bitsel(value, start: int, width: int):
-        return (value >> np.uint64(start)) & ((np.uint64(1) << np.uint64(width)) - np.uint64(1))
-
-    @staticmethod
-    def _bitsel(value, start: int, width: int):
-        if value.dtype == np.object_:
-            return (value >> start) & ((1 << width) - 1)
-        else:
-            return Waveform._fast_bitsel(value, start, width)
 
     def __getitem__(self, index):
         """Extract a bit field using **little-endian** slice notation.
@@ -1060,24 +1040,25 @@ class Waveform:
         """
         if self.width is None:
             raise ValueError('width is None')
-        if self.value.dtype == np.object_:
+        value = self.as_unsigned().value
+        if value.dtype == np.object_:
             # np.bitwise_count on object arrays calls int.bit_count(), which
             # does not exist on Python 3.9; chunk to uint64 lanes instead.
             chunks = []
             for idx in range(0, self.width, 64):
                 lane = np.array(
-                    [(int(v) >> idx) & 0xFFFF_FFFF_FFFF_FFFF for v in self.value],
+                    [(int(v) >> idx) & 0xFFFF_FFFF_FFFF_FFFF for v in value],
                     dtype=np.uint64,
                 )
                 chunks.append(np.bitwise_count(lane))
             counts = (
                 np.sum(chunks, axis=0, dtype=np.uint64)
                 if chunks
-                else np.zeros(len(self.value), dtype=np.uint64)
+                else np.zeros(len(value), dtype=np.uint64)
             )
-            return self.vectorized_map(lambda value: counts, width=64, signed=False)
+            return self.vectorized_map(lambda _: counts, width=64, signed=False)
         return self.vectorized_map(
-            lambda value: np.bitwise_count(value).astype(np.uint64),
+            lambda _: np.bitwise_count(value).astype(np.uint64),
             width=64,
             signed=False,
         )

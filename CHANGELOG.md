@@ -25,6 +25,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
   4-bit unsigned `1 - 3` is `14` instead of `18446744073709551614`.
   `as_signed()` and `as_unsigned()` on 64-bit waveforms no longer raise
   `OverflowError`.
+- Signed waveforms: `|`, `^`, `&`, and `~` return signed results, and `~`, bit
+  selection, and `bit_count()` work (they returned unsigned values, raised
+  `TypeError`, or counted the bits of the absolute value).
 
 ## v0.8.3 - 2026-10-29
 

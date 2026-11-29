@@ -809,3 +809,20 @@ def test_as_signed_and_as_unsigned_at_64_bits():
     wave = build_waveform(np.array([2**63, 1], dtype=np.uint64), width=64)
     assert wave.as_signed().value.tolist() == [-(2**63), 1]
     assert wave.as_signed().as_unsigned().value.tolist() == [2**63, 1]
+
+
+def test_signed_bitwise_ops():
+    wave = build_waveform([-1, 2, -3], width=4, signed=True)
+    assert ((wave | 1).signed, (wave | 1).value.tolist()) == (True, [-1, 3, -3])
+    assert (wave & 0b0110).value.tolist() == [6, 2, 4]
+    assert (wave ^ wave).value.tolist() == [0, 0, 0]
+    assert ((~wave).signed, (~wave).value.tolist()) == (True, [0, -3, 2])
+
+
+def test_signed_bit_selection_and_bit_count():
+    wave = build_waveform([-1, 2, -3], width=4, signed=True)
+    assert wave[1:0].value.tolist() == [3, 2, 1]
+    assert wave[3].value.tolist() == [1, 0, 1]
+    assert wave.bit_count().value.tolist() == [4, 1, 3]
+    wide = build_waveform(np.array([-1], dtype=object), width=70, signed=True)
+    assert wide.bit_count().value.tolist() == [70]
