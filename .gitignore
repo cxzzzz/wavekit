@@ -39,6 +39,7 @@ poetry.toml
 
 # Local agent/tool configuration
 .agents/
+AGENTS.md
 .codex/
 
 # Local scratch files and vendor reference manuals
