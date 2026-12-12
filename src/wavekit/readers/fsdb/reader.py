@@ -208,6 +208,5 @@ class FsdbReader(Reader):
         """Return the last timestamp stored in the FSDB file."""
         return self.file_handle.max_time()
 
-    def close(self) -> None:
-        """Close the underlying FSDB/NPI reader handle."""
+    def _close(self) -> None:
         self.file_handle.close()

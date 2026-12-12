@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left, bisect_right
+from collections.abc import Hashable
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
@@ -171,6 +172,11 @@ class WellenReader(Reader):
         times = self.file_handle.time_table()
         return int(times[-1]) if times else 0
 
+    def _clock_cache_key(self, clock: Signal) -> Hashable:
+        if isinstance(clock, WellenSignal) and clock._wellen_var is not None:
+            return (str(clock._wellen_var.signal_id), clock.range)
+        return clock.full_name
+
     def _load_value_changes(
         self,
         signal: Signal,
@@ -211,41 +217,53 @@ class WellenReader(Reader):
                 return index - native_range.start
             return native_range.start - index
 
-        start_pos = hdl_index_to_raw_offset(selected_range.start)
-        end_pos = hdl_index_to_raw_offset(selected_range.end)
-        raw_start, raw_stop = start_pos, end_pos + 1
-
+        s = hdl_index_to_raw_offset(selected_range.start)
+        e = hdl_index_to_raw_offset(selected_range.end) + 1
         native_width = signal.native_width
         dtype = np.object_ if signal.width > 64 else np.uint64
-
-        def decode(value: Any) -> int:
-            # Normalize to an MSB-first text form: X/Z values arrive as bit
-            # strings; numeric values (any width) are formatted to the
-            # native width so both paths share identical slice semantics.
-            if isinstance(value, str):
-                text = value.lower()
-            else:
-                text = f'{int(value):0{native_width}b}'
-            out = 0
-            for char in text[raw_start:raw_stop]:
-                out = (out << 1) | value_mapping.get(char, 0)
-            return out
+        trans = str.maketrans(
+            '01xXzZ',
+            f"{value_mapping['0']}{value_mapping['1']}"
+            f"{value_mapping['x']}{value_mapping['x']}"
+            f"{value_mapping['z']}{value_mapping['z']}",
+        )
 
         times = [time for time, _ in changes]
         start_index = 0 if start_time is None else max(0, bisect_right(times, start_time) - 1)
         end_index = len(changes) if end_time is None else bisect_left(times, end_time)
         windowed = changes[start_index:end_index]
 
-        pairs = [(int(time), decode(value)) for time, value in windowed]
-        if pairs:
-            return np.array(pairs, dtype=dtype)
-        return np.empty((0, 2), dtype=dtype)
+        if not windowed:
+            return np.empty((0, 2), dtype=dtype)
 
-    def close(self):
-        """Close this wellen reader.
-
-        The wellen backend releases file handles when the ``Waveform`` object
-        is garbage collected and does not expose an explicit close operation,
-        so this method is a no-op.
-        """
-        pass
+        bit_map = (value_mapping['0'], value_mapping['1'])
+        if bit_map == (0, 1) and s == 0 and e == native_width:
+            pairs = [
+                (t, int(v.translate(trans), 2) if isinstance(v, str) else v) for t, v in windowed
+            ]
+        elif bit_map == (0, 1):
+            shift = native_width - e
+            mask = (1 << signal.width) - 1
+            pairs = [
+                (t, int(v[s:e].translate(trans), 2) if isinstance(v, str) else (v >> shift) & mask)
+                for t, v in windowed
+            ]
+        elif bit_map == (0, 0):
+            pairs = [
+                (t, int(v[s:e].translate(trans), 2) if isinstance(v, str) else 0)
+                for t, v in windowed
+            ]
+        else:
+            pairs = [
+                (
+                    t,
+                    int(
+                        (v if isinstance(v, str) else f'{v:0{native_width}b}')[s:e].translate(
+                            trans
+                        ),
+                        2,
+                    ),
+                )
+                for t, v in windowed
+            ]
+        return np.array(pairs, dtype=dtype)

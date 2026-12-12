@@ -42,25 +42,25 @@ def str_value_change_to_int_value_change_uint64(list[tuple[int, str]] int_str_li
 @cython.boundscheck(False)  # 关闭边界检查以提升性能
 @cython.wraparound(False)   # 关闭负索引检查以提升性能
 def value_change_to_value_array_uint64(
-        np.ndarray[np.uint64_t, ndim=2] value_change,
-        np.ndarray[np.uint64_t, ndim=2] clock_changes,
+        const uint64_t[:, :] value_change,
+        const uint64_t[:, :] clock_changes,
         bint sample_on_posedge,
         unsigned long clock_offset = 0
     )-> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
-        cdef np.ndarray[np.uint64_t, ndim=1] value_time = value_change[:,0]
-        cdef np.ndarray[np.uint64_t, ndim=1] value = value_change[:,1]
-        cdef np.ndarray[np.uint64_t, ndim=1] clock_time = clock_changes[:,0]
-        cdef np.ndarray[np.uint64_t, ndim=1] clock = clock_changes[:,1]
+        cdef const uint64_t[:] value_time = value_change[:,0]
+        cdef const uint64_t[:] value = value_change[:,1]
+        cdef const uint64_t[:] clock_time = clock_changes[:,0]
+        cdef const uint64_t[:] clock = clock_changes[:,1]
 
-        cdef np.ndarray[np.uint64_t, ndim=1] value_res = np.zeros([clock.size], dtype=np.uint64)
-        cdef np.ndarray[np.uint64_t, ndim=1] clock_res = np.zeros([clock.size], dtype=np.uint64)
-        cdef np.ndarray[np.uint64_t, ndim=1] time_res = np.zeros([clock.size], dtype=np.uint64)
+        cdef unsigned long crange = clock.shape[0], vrange = value.shape[0]
+        cdef np.ndarray[np.uint64_t, ndim=1] value_res = np.zeros([crange], dtype=np.uint64)
+        cdef np.ndarray[np.uint64_t, ndim=1] clock_res = np.zeros([crange], dtype=np.uint64)
+        cdef np.ndarray[np.uint64_t, ndim=1] time_res = np.zeros([crange], dtype=np.uint64)
 
         cdef int sample_clock_value = 1 if sample_on_posedge else 0
         cdef unsigned long vidx = 0, cidx = 0, ccnt = 0
-        cdef unsigned long crange = clock.size, vrange = value.size
-        cdef unsigned long cvalue, ctime
+        cdef uint64_t cvalue, ctime
         for cidx in range(crange):
             cvalue = clock[cidx]
             if cvalue == sample_clock_value:
@@ -80,24 +80,24 @@ def value_change_to_value_array_uint64(
 @cython.wraparound(False)   # 关闭负索引检查以提升性能
 def value_change_to_value_array_object(
         np.ndarray value_change,
-        np.ndarray[np.uint64_t, ndim=2] clock_changes,
+        const uint64_t[:, :] clock_changes,
         bint sample_on_posedge,
         unsigned long clock_offset = 0
     )-> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
         cdef np.ndarray[object, ndim=1] value = value_change[:,1]
-        cdef np.ndarray[np.uint64_t, ndim=1] value_time = value_change[:,0].astype(np.uint64)
-        cdef np.ndarray[np.uint64_t, ndim=1] clock_time = clock_changes[:,0]
-        cdef np.ndarray[np.uint64_t, ndim=1] clock = clock_changes[:,1]
+        cdef const uint64_t[:] value_time = value_change[:,0].astype(np.uint64)
+        cdef const uint64_t[:] clock_time = clock_changes[:,0]
+        cdef const uint64_t[:] clock = clock_changes[:,1]
 
-        value_res = np.zeros([clock.size], dtype=np.object_)
-        cdef np.ndarray[np.uint64_t, ndim=1] clock_res = np.zeros([clock.size], dtype=np.uint64)
-        cdef np.ndarray[np.uint64_t, ndim=1] time_res = np.zeros([clock.size], dtype=np.uint64)
+        cdef unsigned long crange = clock.shape[0], vrange = value.size
+        value_res = np.zeros([crange], dtype=np.object_)
+        cdef np.ndarray[np.uint64_t, ndim=1] clock_res = np.zeros([crange], dtype=np.uint64)
+        cdef np.ndarray[np.uint64_t, ndim=1] time_res = np.zeros([crange], dtype=np.uint64)
 
         cdef int sample_clock_value = 1 if sample_on_posedge else 0
         cdef unsigned long vidx = 0, cidx = 0, ccnt = 0
-        cdef unsigned long crange = clock.size, vrange = value.size
-        cdef unsigned long cvalue, ctime
+        cdef uint64_t cvalue, ctime
         for cidx in range(crange):
             cvalue = clock[cidx]
             if cvalue == sample_clock_value:

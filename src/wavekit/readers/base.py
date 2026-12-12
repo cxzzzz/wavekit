@@ -3,6 +3,8 @@ from __future__ import annotations
 import errno
 import os
 from abc import abstractmethod
+from collections import OrderedDict
+from collections.abc import Hashable
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
@@ -79,6 +81,9 @@ class Reader:
         if not os.path.isfile(file):
             raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), file)
         self.file = file
+        self._clock_cache: OrderedDict[tuple[Hashable, bool], tuple[np.ndarray, np.ndarray]] = (
+            OrderedDict()
+        )
 
     def __enter__(self):
         return self
@@ -418,6 +423,30 @@ class Reader:
             Optional latest time to include (exclusive).
         """  # noqa: E501
 
+    def _clock_cache_key(self, clock: Signal) -> Hashable:
+        return clock.full_name
+
+    def _get_clock_edges(
+        self,
+        clock: Signal,
+        sample_on_posedge: bool,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        key = (self._clock_cache_key(clock), sample_on_posedge)
+        entry = self._clock_cache.get(key)
+        if entry is not None:
+            self._clock_cache.move_to_end(key)
+            return entry
+
+        all_clock_changes = self._load_value_changes(clock, {'0': 0, '1': 1, 'x': 0, 'z': 0})
+        sample_value = 1 if sample_on_posedge else 0
+        edge_times = all_clock_changes[all_clock_changes[:, 1] == sample_value, 0]
+
+        entry = (all_clock_changes, edge_times)
+        self._clock_cache[key] = entry
+        if len(self._clock_cache) > 16:
+            self._clock_cache.popitem(last=False)
+        return entry
+
     def _sample_on_clock(
         self,
         signal: Signal,
@@ -463,13 +492,7 @@ class Reader:
             )
             keep = reset_wf.value != active
 
-        # Load clock value changes for absolute cycle computation
-        clock_mapping = {'0': 0, '1': 1, 'x': 0, 'z': 0}
-        all_clock_changes = self._load_value_changes(clock, clock_mapping)
-
-        # Find sampling edge timestamps
-        sample_value = 1 if sample_on_posedge else 0
-        clock_edge_times = all_clock_changes[all_clock_changes[:, 1] == sample_value, 0]
+        all_clock_changes, clock_edge_times = self._get_clock_edges(clock, sample_on_posedge)
 
         if len(clock_edge_times) == 0:
             edge_kind = 'pos' if sample_on_posedge else 'neg'
@@ -501,10 +524,14 @@ class Reader:
         )
 
         # Trim clock to window [start_time, end_time)
-        clock_mask = all_clock_changes[:, 0] >= start_time
-        if end_time is not None:
-            clock_mask &= all_clock_changes[:, 0] < end_time
-        windowed_clock_changes = all_clock_changes[clock_mask]
+        clock_times = all_clock_changes[:, 0]
+        lo = int(np.searchsorted(clock_times, start_time, side='left'))
+        hi = (
+            len(clock_times)
+            if end_time is None
+            else int(np.searchsorted(clock_times, end_time, side='left'))
+        )
+        windowed_clock_changes = all_clock_changes[lo:hi]
 
         # Load signal value changes (backend handles selection during decoding).
         signal_value_change = self._load_value_changes(
@@ -935,14 +962,17 @@ class Reader:
             pairing[sig_key] = matched_sources[best_source_key]
         return pairing
 
-    @abstractmethod
-    def close(self):
+    def close(self) -> None:
         """Close the underlying waveform file handle.
 
-        Subclasses should make this method idempotent when the backing library
-        exposes an explicit close operation. Prefer using readers as context
-        managers so ``close()`` is called automatically.
+        Subclasses should override ``_close`` when the backing library exposes
+        an explicit close operation. Prefer using readers as context managers
+        so ``close()`` is called automatically.
         """
+        self._clock_cache.clear()
+        self._close()
+
+    def _close(self) -> None:
         pass
 
     # ------------------------------------------------------------------
