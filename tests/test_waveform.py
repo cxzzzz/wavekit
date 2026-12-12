@@ -841,3 +841,38 @@ def test_map_result_dtype_follows_all_results():
     assert wave.map(lambda v: 1 if v == 1 else 0.5).value.tolist() == [1.0, 0.5, 0.5]
     wide = wave.map(lambda v: 1 if v == 1 else 1 << 70, width=72)
     assert wide.value.tolist() == [1, 1 << 70, 1 << 70]
+
+
+def test_full_like():
+    ref = build_waveform([10, 20, 30], width=8)
+
+    ones = Waveform.full_like(ref, 1)
+    assert ones.value.tolist() == [1, 1, 1]
+    assert ones.width is None
+    assert ones.signed is False
+    assert np.array_equal(ones.cycle, ref.cycle)
+    assert np.array_equal(ones.time, ref.time)
+    assert ones.cycle is not ref.cycle
+    assert ones.time is not ref.time
+
+    sized = Waveform.full_like(ref, 1, width=1)
+    assert (sized.width, sized.signed, sized.value.dtype) == (1, False, np.uint64)
+    assert sized.value.tolist() == [1, 1, 1]
+
+    signed_neg = Waveform.full_like(ref, -1, width=8, signed=True)
+    assert (signed_neg.width, signed_neg.signed, signed_neg.value.dtype) == (8, True, np.int64)
+    assert signed_neg.value.tolist() == [-1, -1, -1]
+
+    floats = Waveform.full_like(ref, 1.5)
+    assert floats.width is None
+    assert floats.value.tolist() == [1.5, 1.5, 1.5]
+
+    wide_val = 1 << 80
+    wide = Waveform.full_like(ref, wide_val, width=81)
+    assert (wide.width, wide.value.dtype) == (81, np.object_)
+    assert wide.value.tolist() == [wide_val, wide_val, wide_val]
+
+    empty_ref = build_waveform([], width=8)
+    empty_const = Waveform.full_like(empty_ref, 1, width=1)
+    assert len(empty_const.value) == 0
+    assert empty_const.width == 1

@@ -91,6 +91,12 @@ majority = Waveform.merge(
 )
 ```
 
+使用 `Waveform.full_like()` 在已有信号的周期和时间轴上构造常量波形：
+
+```python
+always_one = Waveform.full_like(a, 1, width=1)
+```
+
 ## 边沿与归约
 
 使用 `changed()` 和 `stable()` 将每个采样值与前一个采样值比较。两者语义互补：值不同时 `changed()` 为真，值相同时 `stable()` 为真。对于第一个采样点，`changed()` 为假，`stable()` 为真：
@@ -134,6 +140,12 @@ print(f'First active value: {data.mask(valid).at(0)}')
 
 ```python
 outliers = latency.mask(latency > 2 * latency.mean())
+```
+
+使用 `value_counts()` 按频次降序统计各取值的出现次数：
+
+```python
+state_dist = fsm_state.value_counts()
 ```
 
 ## 提取 NumPy 结果

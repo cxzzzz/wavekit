@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- `Waveform.value_counts()` returns value frequencies as a plain Python `dict`
+  ordered by descending count.
+- `Waveform.full_like(ref, fill_value, width=None, signed=False)` builds a
+  constant waveform sharing `ref`'s cycle and time axes.
+
 ### Changed
 
 - Bundle the English Markdown documentation under `wavekit/docs/` in wheels.
