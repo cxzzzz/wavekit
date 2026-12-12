@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- Bundle the English Markdown documentation under `wavekit/docs/` in wheels.
+
 ## v0.8.4 - 2026-12-12
 
 ### Added

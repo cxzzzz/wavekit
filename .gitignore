@@ -9,6 +9,7 @@ dist/
 *.egg-info/
 build/
 src/wavekit/**/*.so
+src/wavekit/docs/
 src/wavekit/**/*.cpp
 .mypy_cache/
 .ruff_cache/
