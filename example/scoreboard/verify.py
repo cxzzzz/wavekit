@@ -1,6 +1,6 @@
 import numpy as np
 
-from wavekit import VcdReader
+import wavekit
 
 
 def verify_fifo_data_integrity():
@@ -11,7 +11,7 @@ def verify_fifo_data_integrity():
     2. Using boolean masking to extract valid transactions.
     3. Comparing expected vs actual data streams (Scoreboarding).
     """
-    with VcdReader('fifo_tb.vcd') as f:
+    with wavekit.open('fifo_tb.vcd') as f:
         tb = f['fifo_tb']
 
         with f.clock_domain(tb['clk']):
@@ -21,10 +21,10 @@ def verify_fifo_data_integrity():
             valid_r_idx = (tb['r_en'].w & (~tb['empty'].w)).filter(lambda x: x != 0).cycle
             valid_r_data = tb['data_out'].w.take(valid_r_idx + 1)
 
-        print(f'Total Valid Writes: {len(valid_w_data.value)}')
-        print(f'Total Valid Reads:  {len(valid_r_data.value)}')
+        print(f'Total Valid Writes: {valid_w_data.len()}')
+        print(f'Total Valid Reads:  {valid_r_data.len()}')
 
-        num_checked = min(len(valid_w_data.value), len(valid_r_data.value))
+        num_checked = min(valid_w_data.len(), valid_r_data.len())
 
         expected = valid_w_data.value[:num_checked]
         actual = valid_r_data.value[:num_checked]

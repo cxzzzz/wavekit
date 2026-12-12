@@ -1,8 +1,6 @@
-import numpy as np
+import wavekit
 
-from wavekit import VcdReader
-
-with VcdReader('system_tb.vcd') as reader:
+with wavekit.open('system_tb.vcd') as reader:
     tb = reader['system_tb']
     depth = 8
 
@@ -21,16 +19,16 @@ with VcdReader('system_tb.vcd') as reader:
 
     print('Per-FIFO average occupancy:')
     for (cluster_idx, fifo_idx), occ in sorted(occupancies.items()):
-        print(f'  cluster_{cluster_idx} / fifo_{fifo_idx}: {np.mean(occ.value):.2f}')
+        print(f'  cluster_{cluster_idx} / fifo_{fifo_idx}: {occ.mean():.2f}')
 
     cluster_averages: dict[str, list[float]] = {}
     for (cluster_idx, _fifo_idx), occ in occupancies.items():
-        cluster_averages.setdefault(cluster_idx, []).append(np.mean(occ.value))
+        cluster_averages.setdefault(cluster_idx, []).append(occ.mean())
 
     print('\nPer-cluster average occupancy:')
     busiest_cluster, busiest_avg = None, -1.0
     for cluster_idx, avgs in sorted(cluster_averages.items()):
-        avg = np.mean(avgs)
+        avg = sum(avgs) / len(avgs)
         print(f'  cluster_{cluster_idx}: {avg:.2f}')
         if avg > busiest_avg:
             busiest_cluster, busiest_avg = cluster_idx, avg

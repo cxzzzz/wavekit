@@ -1,11 +1,11 @@
 import numpy as np
 
-from wavekit import VcdReader
+import wavekit
 from wavekit.pattern import Pattern, match
 
 
 def read_out_data(path):
-    with VcdReader(path) as f:
+    with wavekit.open(path) as f:
         tb = f['fifo_tb']
         with f.clock_domain(tb['clk']):
             result = match(
@@ -17,9 +17,9 @@ def read_out_data(path):
 data_v1 = read_out_data('fifo_tb_v1.vcd')
 data_v2 = read_out_data('fifo_tb_v2.vcd')
 
-print(f'v1: {len(data_v1.value)} reads, v2: {len(data_v2.value)} reads')
+print(f'v1: {data_v1.len()} reads, v2: {data_v2.len()} reads')
 
-n = min(len(data_v1.value), len(data_v2.value))
+n = min(data_v1.len(), data_v2.len())
 mismatches = np.where(data_v1.value[:n] != data_v2.value[:n])[0]
 
 if len(mismatches) == 0:
@@ -27,7 +27,4 @@ if len(mismatches) == 0:
 else:
     print(f'{len(mismatches)} mismatches:')
     for i in mismatches:
-        print(
-            f'  read #{i} (cycle {data_v1.cycle[i]}): '
-            f'v1={data_v1.value[i]}, v2={data_v2.value[i]}'
-        )
+        print(f'  read #{i} (cycle {data_v1.cycle[i]}): v1={data_v1.at(i)}, v2={data_v2.at(i)}')

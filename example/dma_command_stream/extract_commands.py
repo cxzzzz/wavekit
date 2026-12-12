@@ -1,7 +1,7 @@
-from wavekit import VcdReader
+import wavekit
 from wavekit.pattern import collect
 
-with VcdReader('dma_tb.vcd') as reader:
+with wavekit.open('dma_tb.vcd') as reader:
     tb = reader['dma_tb']
 
     with reader.clock_domain(tb['clk']):
