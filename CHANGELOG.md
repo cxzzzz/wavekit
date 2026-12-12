@@ -16,6 +16,12 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - `wavekit.open(path)` opens a waveform with the reader for its extension
   (`.vcd`, `.fst`, or `.fsdb`).
 
+### Changed
+
+- Cache decoded clock edges per reader (including aliased clocks in VCD/FST)
+  and speed up VCD/FST value decoding, significantly accelerating repeated
+  `load_waveform` / `load_unknown_mask` calls on the same clock.
+
 ### Fixed
 
 - Opening a missing file now raises `FileNotFoundError`. `VcdReader` and
