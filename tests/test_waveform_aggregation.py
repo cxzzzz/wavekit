@@ -116,3 +116,33 @@ def test_reader_eval_with_aggregation():
     with VcdReader('tests/readers/fixtures/generated/compare.vcd') as reader:
         counter = reader.load_waveform('compare_tb.dut.counter', clock='compare_tb.clk')
         assert reader.eval('max(compare_tb.dut.counter)', clock='compare_tb.clk') == counter.max()
+
+
+def test_value_counts_ordering_and_types():
+    wf = build_waveform([3, 1, 2, 1, 3, 1], width=8)
+    counts = wf.value_counts()
+    assert list(counts.items()) == [(1, 3), (3, 2), (2, 1)]
+    assert all(type(k) is int and type(v) is int for k, v in counts.items())
+
+    # Ties break by ascending value.
+    tied = build_waveform([5, 2, 5, 2, 9], width=8)
+    assert list(tied.value_counts().items()) == [(2, 2), (5, 2), (9, 1)]
+
+    signed_wf = build_waveform([-2, 3, -2, 0], width=8, signed=True)
+    assert list(signed_wf.value_counts().items()) == [(-2, 2), (0, 1), (3, 1)]
+
+    float_wf = build_waveform([2.5, 1.5, 2.5], width=None)
+    float_counts = float_wf.value_counts()
+    assert list(float_counts.items()) == [(2.5, 2), (1.5, 1)]
+    assert all(type(k) is float and type(v) is int for k, v in float_counts.items())
+
+    big = 1 << 70
+    wide = build_waveform([big + 1, big, big + 1], width=72)
+    assert list(wide.value_counts().items()) == [(big + 1, 2), (big, 1)]
+
+    labels = wf.map(lambda v: 'IDLE' if v == 1 else 'BUSY')
+    label_counts = labels.value_counts()
+    assert list(label_counts.items()) == [('BUSY', 3), ('IDLE', 3)]
+    assert all(type(k) is str and type(v) is int for k, v in label_counts.items())
+
+    assert EMPTY.value_counts() == {}

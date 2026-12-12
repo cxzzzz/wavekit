@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Hashable
 from typing import Any, Callable, Literal, Union, cast
 
 import numpy as np
@@ -1265,6 +1267,35 @@ class Waveform:
             signed=signed,
         )
 
+    @staticmethod
+    def full_like(
+        ref: Waveform,
+        fill_value: int | float,
+        width: int | None = None,
+        signed: bool = False,
+    ) -> Waveform:
+        """Return a constant Waveform sharing *ref*'s cycle and time axes.
+
+        Parameters
+        ----------
+        ref:
+            Reference waveform providing the ``cycle`` and ``time`` axes.
+        fill_value:
+            Constant scalar value to fill every sample with.
+        width:
+            Bit width of the returned waveform, or ``None`` to keep the
+            inferred NumPy dtype without wrapping.
+        signed:
+            Whether the returned waveform is signed (defaults to ``False``).
+        """
+        return Waveform(
+            value=np.full(len(ref.value), fill_value),
+            cycle=np.copy(ref.cycle),
+            time=np.copy(ref.time),
+            width=width,
+            signed=signed,
+        )
+
     def time_slice(
         self,
         start_time: int | None = None,
@@ -1641,3 +1672,17 @@ class Waveform:
             If *index* is out of range.
         """
         return np.asarray(self.value[index]).item()
+
+    def value_counts(self) -> dict[Hashable, int]:
+        """Return value frequencies as a plain Python ``dict``.
+
+        Entries are ordered by descending frequency, breaking ties by ascending
+        value.  Returns an empty dict for an empty waveform.
+        """
+        if self.value.dtype == np.object_:
+            counts_map = Counter(self.value.tolist())
+            return dict(sorted(counts_map.items(), key=lambda item: (-item[1], item[0])))
+        values, counts = np.unique(self.value, return_counts=True)
+        pairs: list[tuple[Hashable, int]] = [(v.item(), int(c)) for v, c in zip(values, counts)]
+        pairs.sort(key=lambda item: -item[1])
+        return dict(pairs)

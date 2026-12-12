@@ -107,6 +107,13 @@ majority = Waveform.merge(
 )
 ```
 
+Use `Waveform.full_like()` to build a constant waveform on an existing signal's
+cycle and time axes:
+
+```python
+always_one = Waveform.full_like(a, 1, width=1)
+```
+
 ## Transitions and reduction
 
 Use `changed()` and `stable()` to compare each sample with the previous one.
@@ -159,6 +166,13 @@ The result works directly in waveform operations:
 
 ```python
 outliers = latency.mask(latency > 2 * latency.mean())
+```
+
+Use `value_counts()` to get a `{value: count}` frequency distribution ordered
+by descending count:
+
+```python
+state_dist = fsm_state.value_counts()
 ```
 
 ## Extract NumPy results
