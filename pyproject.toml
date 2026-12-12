@@ -9,6 +9,8 @@ documentation = "https://cxzzzz.github.io/wavekit"
 build = "build_exts.py"
 include = [
     { path = "src/wavekit/**/*.so", format = "wheel" },
+    { path = "src/wavekit/docs/**/*.md", format = "wheel" },
+    { path = "docs/en/**/*.md", format = "sdist" },
 ]
 
 [tool.poetry.dependencies]

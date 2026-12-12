@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -8,6 +9,15 @@ from setuptools import Extension, setup
 
 for artifact in Path('src/wavekit').glob('**/*.so'):
     artifact.unlink()
+
+docs_src = Path('docs/en')
+docs_dst = Path('src/wavekit/docs')
+if docs_dst.exists():
+    shutil.rmtree(docs_dst)
+for md in sorted(docs_src.rglob('*.md')):
+    target = docs_dst / md.relative_to(docs_src)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(md, target)
 
 if os.environ.get('PYODIDE'):
     compile_args = ['-fpic', '-O3']
