@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v0.8.4 - 2026-12-12
+
 ### Added
 
 - `Waveform` aggregation methods that return plain Python scalars: `sum`,
