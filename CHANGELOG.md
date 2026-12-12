@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v0.8.5 - 2026-12-13
+
 ### Added
 
 - `Waveform.value_counts()` returns value frequencies as a plain Python `dict`
