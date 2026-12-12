@@ -1,7 +1,7 @@
-from wavekit import VcdReader
+import wavekit
 from wavekit.pattern import Pattern, match
 
-with VcdReader('axi_lite_tb.vcd') as reader:
+with wavekit.open('axi_lite_tb.vcd') as reader:
     tb = reader['axi_lite_tb']
 
     with reader.clock_domain(tb['clk']):
